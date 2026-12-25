@@ -12,6 +12,7 @@ function renderAssets(){
  let total=0,reserved=0,unknown=false, groups=new Map();
  for(const a of assets){let v=converted(a,a.amount),r=converted(a,a.reserved);if(v===null){unknown=true;continue}total+=v;reserved+=r;groups.set(a.purpose,(groups.get(a.purpose)||0)+v)}
  if(typeof holdingsTotal==='function'){const h=holdingsTotal();total+=h.total;unknown=unknown||h.unknown;if(h.total)groups.set('證券持倉',(groups.get('證券持倉')||0)+h.total)}
+ if(typeof cardsTotal==='function')reserved+=cardsTotal();
  $('net').textContent=unknown?'NT$ '+money(total)+' + 未換算': 'NT$ '+money(total);
  $('summary').textContent='已預留 NT$ '+money(reserved)+'　·　可運用 NT$ '+money(total-reserved)+(unknown?'（不含未換算項目）':'');
  $('allocationBar').innerHTML=[...groups].map(([k,v],i)=>'<div style="width:'+(total?v/total*100:0)+'%;background:'+colors[i%colors.length]+'"></div>').join('');

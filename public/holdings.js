@@ -43,6 +43,7 @@ $('analyze').onclick=()=>{
   const groups=new Map();let total=0,reserved=0,missing=false;
   for(const a of assets){const v=converted(a,a.amount),r=converted(a,a.reserved);if(v===null){missing=true;continue}total+=v;reserved+=r;groups.set(a.purpose,(groups.get(a.purpose)||0)+v)}
   const h=holdingsTotal();total+=h.total;missing=missing||h.unknown;if(h.total)groups.set('證券持倉',(groups.get('證券持倉')||0)+h.total);
+  if(typeof cardsTotal==='function')reserved+=cardsTotal();
   const lines=[...groups].map(([k,v])=>'- '+k+'：NT$ '+money(v)+'（'+(total?v/total*100:0).toFixed(1)+'%）');
   $('analysisText').value=['請協助檢視我的資產配置，說明集中風險、現金與預留支出是否充足，提出需要我進一步確認的問題及可考慮的調整方向。請說明假設與風險。','資產總額（已換算部分）：NT$ '+money(total),'預留支出：NT$ '+money(reserved),'可運用資產：NT$ '+money(total-reserved),...lines,missing?'部分資產缺少價格或匯率，未計入。':'', '此摘要不含銀行帳號。'].filter(Boolean).join('\n');
   $('copyStatus').textContent='';$('analysisDialog').showModal();
@@ -50,7 +51,7 @@ $('analyze').onclick=()=>{
 $('analysisClose').onclick=()=>$('analysisDialog').close();
 $('copyAnalysis').onclick=async()=>{try{await navigator.clipboard.writeText($('analysisText').value);$('copyStatus').textContent='已複製，可貼到 ChatGPT。'}catch{$('analysisText').select();$('copyStatus').textContent='請長按或使用複製功能複製文字。'}};
 $('export').onclick=()=>{
-  const blob=new Blob([JSON.stringify({version:1,assets,holdings,watches,manual},null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:1,assets,holdings,watches,manual,cards:typeof getCards==='function'?getCards():[]},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='finspace-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('import').onclick=()=>$('importFile').click();
@@ -62,7 +63,8 @@ $('importFile').onchange=async e=>{
     const num=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
     const validMarket=h=>['TW','TWO','US'].includes(h.market)&&typeof h.ticker==='string'&&(h.market==='US'?/^[A-Z][A-Z0-9.-]{0,11}$/:/^[0-9]{4,6}$/).test(h.ticker);
     if(b.version!==1||!Array.isArray(b.assets)||b.assets.length>1000||!b.assets.every(a=>a&&safeText(a.bank)&&safeText(a.purpose)&&['TWD','USD'].includes(a.currency)&&safeNumber(a.amount)&&safeNumber(a.reserved)&&safeDate(a.due)&&a.reserved<=a.amount)||!Array.isArray(b.holdings)||b.holdings.length>1000||!b.holdings.every(h=>h&&validMarket(h)&&safeNumber(h.qty,1e12)&&h.qty>0&&(h.manual==null||safeNumber(h.manual,1e9)&&h.manual>0))||!Array.isArray(b.watches)||b.watches.length>1000||!b.watches.every(w=>w&&validMarket(w))||!(b.manual==null||safeNumber(b.manual,1e6)&&b.manual>0))throw Error();
-    if(confirm('匯入會取代此瀏覽器的資料，確定繼續？')){assets=b.assets;holdings=b.holdings;watches=b.watches;manual=b.manual;save();saveHoldings();location.reload()}
+    if(!validCards(b.cards??[]))throw Error();
+    if(confirm('匯入會取代此瀏覽器的資料，確定繼續？')){assets=b.assets;holdings=b.holdings;watches=b.watches;manual=b.manual;save();saveHoldings();setCards(b.cards??[]);location.reload()}
   }catch{alert('備份格式無效，請選擇 Finspace 匯出的 JSON。')}
   finally{e.target.value=''}
 };
