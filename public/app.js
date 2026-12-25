@@ -22,7 +22,7 @@ const dialog=$('assetDialog'), form=$('assetForm');
 function openAsset(i=-1){editing=i;form.reset();$('dialogTitle').textContent=i<0?'新增資產':'編輯資產';if(i>=0)for(const k of ['bank','purpose','currency','amount','reserved','due'])form.elements[k].value=assets[i][k]??'';dialog.showModal()}
 $('add').onclick=$('add2').onclick=()=>openAsset();
 $('cancel').onclick=()=>dialog.close();
-form.onsubmit=e=>{e.preventDefault();let a=Object.fromEntries(new FormData(form));a.bank=a.bank.trim();a.purpose=a.purpose.trim();a.amount=Number(a.amount);a.reserved=Number(a.reserved);if(!a.bank||!a.purpose||a.reserved>a.amount){alert('請填寫帳戶與用途，預留金額不可超過餘額。');return}if(editing<0)assets.push(a);else assets[editing]=a;save();renderAssets();dialog.close()};
+form.onsubmit=e=>{e.preventDefault();let a=Object.fromEntries(new FormData(form));a.bank=a.bank.trim();a.purpose=a.purpose.trim();a.amount=Number(a.amount);a.reserved=Number(a.reserved);if(!safeText(a.bank)||!safeText(a.purpose)||!safeNumber(a.amount)||!safeNumber(a.reserved)||!safeDate(a.due)||!['TWD','USD'].includes(a.currency)||a.reserved>a.amount){alert('請檢查文字、日期與金額。文字不可含角括號或控制字元，預留金額不可超過餘額。');return}if(editing<0)assets.push(a);else assets[editing]=a;save();renderAssets();dialog.close()};
 $('accountList').onclick=e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.edit!==undefined)openAsset(Number(b.dataset.edit));if(b.dataset.del!==undefined&&confirm('確定刪除此帳戶項目？')){assets.splice(Number(b.dataset.del),1);save();renderAssets()}};
 let staticMode=null;
 async function quote(symbol){
@@ -61,6 +61,6 @@ function drawFx(){
 async function refreshFx(){$('fxRefresh').disabled=true;try{fx=await quote('TWD=X')}catch{fx=null}finally{$('fxRefresh').disabled=false;drawFx();renderAssets();if(typeof renderHoldings==='function')renderHoldings()}}
 $('fxRefresh').onclick=refreshFx;
 $('ranges').onclick=e=>{let b=e.target.closest('[data-days]');if(!b)return;days=Number(b.dataset.days);document.querySelectorAll('#ranges button').forEach(x=>x.classList.toggle('selected',x===b));drawFx()};
-$('manualFx').value=manual||'';$('manualFx').oninput=()=>{let n=Number($('manualFx').value);manual=Number.isFinite(n)&&n>0?n:null;save();renderAssets()};
+$('manualFx').value=manual||'';$('manualFx').oninput=()=>{let n=Number($('manualFx').value);manual=safeNumber(n,1e6)&&n>0?n:null;save();renderAssets()};
 document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('active',x===a))});
 renderAssets();renderWatch();drawFx();refreshWatch();refreshFx();

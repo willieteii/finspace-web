@@ -30,7 +30,7 @@ const hf=$('holdingForm');
 hf.onsubmit=e=>{
   e.preventDefault();const f=new FormData(hf);
   const h={market:f.get('market'),ticker:String(f.get('ticker')).trim().toUpperCase(),qty:Number(f.get('qty')),manual:f.get('manual')?Number(f.get('manual')):null};
-  if(!(h.market==='US'?/^[A-Z][A-Z0-9.-]{0,11}$/:/^[0-9]{4,6}$/).test(h.ticker)||!Number.isFinite(h.qty)||h.qty<=0){alert('請確認股票代碼與股數。');return}
+  if(!safeTicker(h.market,h.ticker)||!safeNumber(h.qty,1e12)||h.qty<=0||h.manual!==null&&(!safeNumber(h.manual,1e9)||h.manual<=0)){alert('請確認股票代碼、股數與價格。');return}
   if(holdingEdit<0)holdings.push(h);else holdings[holdingEdit]=h;
   holdingEdit=-1;hf.reset();hf.querySelector('button').textContent='加入持倉';saveHoldings();renderHoldings();renderAssets();refreshHoldings();
 };
@@ -57,10 +57,11 @@ $('import').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
   try{
+    if(file.size>2*1024*1024)throw Error('File too large');
     const b=JSON.parse(await file.text());
     const num=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
     const validMarket=h=>['TW','TWO','US'].includes(h.market)&&typeof h.ticker==='string'&&(h.market==='US'?/^[A-Z][A-Z0-9.-]{0,11}$/:/^[0-9]{4,6}$/).test(h.ticker);
-    if(b.version!==1||!Array.isArray(b.assets)||!b.assets.every(a=>typeof a.bank==='string'&&typeof a.purpose==='string'&&['TWD','USD'].includes(a.currency)&&num(a.amount)&&num(a.reserved)&&a.reserved<=a.amount)||!Array.isArray(b.holdings)||!b.holdings.every(h=>validMarket(h)&&num(h.qty)&&h.qty>0&&(h.manual==null||num(h.manual)))||!Array.isArray(b.watches)||!b.watches.every(validMarket)||!(b.manual==null||num(b.manual)&&b.manual>0))throw Error();
+    if(b.version!==1||!Array.isArray(b.assets)||b.assets.length>1000||!b.assets.every(a=>a&&safeText(a.bank)&&safeText(a.purpose)&&['TWD','USD'].includes(a.currency)&&safeNumber(a.amount)&&safeNumber(a.reserved)&&safeDate(a.due)&&a.reserved<=a.amount)||!Array.isArray(b.holdings)||b.holdings.length>1000||!b.holdings.every(h=>h&&validMarket(h)&&safeNumber(h.qty,1e12)&&h.qty>0&&(h.manual==null||safeNumber(h.manual,1e9)&&h.manual>0))||!Array.isArray(b.watches)||b.watches.length>1000||!b.watches.every(w=>w&&validMarket(w))||!(b.manual==null||safeNumber(b.manual,1e6)&&b.manual>0))throw Error();
     if(confirm('匯入會取代此瀏覽器的資料，確定繼續？')){assets=b.assets;holdings=b.holdings;watches=b.watches;manual=b.manual;save();saveHoldings();location.reload()}
   }catch{alert('備份格式無效，請選擇 Finspace 匯出的 JSON。')}
   finally{e.target.value=''}
