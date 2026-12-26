@@ -18,12 +18,13 @@ function renderAssets(){
  $('allocationBar').innerHTML=[...groups].map(([k,v],i)=>'<div style="width:'+(total?v/total*100:0)+'%;background:'+colors[i%colors.length]+'"></div>').join('');
  $('legend').innerHTML=[...groups].map(([k,v],i)=>'<span><i class="swatch" style="background:'+colors[i%colors.length]+'"></i>'+esc(k)+' '+(total?(v/total*100).toFixed(1):0)+'%</span>').join('');
  $('accountList').innerHTML=assets.length?assets.map((a,i)=>'<div class="row"><div><strong>'+esc(a.bank)+'</strong><span class="muted">'+esc(a.purpose)+' · '+esc(a.currency)+'</span></div><div class="right"><strong>'+money(a.amount)+'</strong><span class="muted">預留 '+money(a.reserved)+(a.due?' · '+esc(a.due):'')+'</span><div><button class="link" data-edit="'+i+'">編輯</button><button class="link" data-del="'+i+'">刪除</button></div></div></div>').join(''):'<div class="empty">尚無帳戶。新增資產以建立銀行與用途配置。</div>';
+ if(typeof renderAllocation==='function')renderAllocation();
 }
 const dialog=$('assetDialog'), form=$('assetForm');
-function openAsset(i=-1){editing=i;form.reset();$('dialogTitle').textContent=i<0?'新增資產':'編輯資產';if(i>=0)for(const k of ['bank','purpose','currency','amount','reserved','due'])form.elements[k].value=assets[i][k]??'';dialog.showModal()}
+function openAsset(i=-1){editing=i;form.reset();$('dialogTitle').textContent=i<0?'新增資產':'編輯資產';if(i>=0)for(const k of ['bank','purpose','currency','amount','reserved','due','assetClass'])form.elements[k].value=assets[i][k]??(k==='assetClass'?'cash':'');dialog.showModal()}
 $('add').onclick=$('add2').onclick=()=>openAsset();
 $('cancel').onclick=()=>dialog.close();
-form.onsubmit=e=>{e.preventDefault();let a=Object.fromEntries(new FormData(form));a.bank=a.bank.trim();a.purpose=a.purpose.trim();a.amount=Number(a.amount);a.reserved=Number(a.reserved);if(!safeText(a.bank)||!safeText(a.purpose)||!safeNumber(a.amount)||!safeNumber(a.reserved)||!safeDate(a.due)||!['TWD','USD'].includes(a.currency)||a.reserved>a.amount){alert('請檢查文字、日期與金額。文字不可含角括號或控制字元，預留金額不可超過餘額。');return}if(editing<0)assets.push(a);else assets[editing]=a;save();renderAssets();dialog.close()};
+form.onsubmit=e=>{e.preventDefault();let a=Object.fromEntries(new FormData(form));a.bank=a.bank.trim();a.purpose=a.purpose.trim();a.amount=Number(a.amount);a.reserved=Number(a.reserved);if(!safeText(a.bank)||!safeText(a.purpose)||!safeNumber(a.amount)||!safeNumber(a.reserved)||!safeDate(a.due)||!['TWD','USD'].includes(a.currency)||!['cash','other'].includes(a.assetClass)||a.reserved>a.amount){alert('請檢查文字、日期與金額。文字不可含角括號或控制字元，預留金額不可超過餘額。');return}if(editing<0)assets.push(a);else assets[editing]=a;save();renderAssets();dialog.close();if(typeof renderAllocation==='function')renderAllocation()};
 $('accountList').onclick=e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.edit!==undefined)openAsset(Number(b.dataset.edit));if(b.dataset.del!==undefined&&confirm('確定刪除此帳戶項目？')){assets.splice(Number(b.dataset.del),1);save();renderAssets()}};
 let staticMode=null, snapshotPromise=null, snapshotTime=0;
 const dailyRequests=new Map();

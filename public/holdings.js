@@ -93,6 +93,7 @@ $('importFile').onchange=async e=>{
     const validMarket=h=>safeTicker(h.market,h.ticker);
     if(b.version!==1||!Array.isArray(b.assets)||b.assets.length>1000||!b.assets.every(a=>a&&safeText(a.bank)&&safeText(a.purpose)&&['TWD','USD'].includes(a.currency)&&safeNumber(a.amount)&&safeNumber(a.reserved)&&safeDate(a.due)&&a.reserved<=a.amount)||!Array.isArray(b.holdings)||b.holdings.length>1000||!b.holdings.every(h=>h&&validMarket(h)&&safeNumber(h.qty,1e12)&&h.qty>0&&(h.manual==null||safeNumber(h.manual,1e9)&&h.manual>0))||!Array.isArray(b.watches)||b.watches.length>1000||!b.watches.every(w=>w&&validMarket(w))||!(b.manual==null||safeNumber(b.manual,1e6)&&b.manual>0))throw Error();
     if(!validCards(b.cards??[]))throw Error();
+    if(!b.assets.every(a=>a.assetClass==null||['cash','other'].includes(a.assetClass)))throw Error();
     const importedBrokers=b.brokers??defaultBrokers();
     if(!validBrokers(importedBrokers)||!b.holdings.every(h=>!h.account||importedBrokers.some(x=>x.id===h.account&&x.type===brokerType(h.market))))throw Error();
     if(confirm('匯入會取代此瀏覽器的資料，確定繼續？')){assets=b.assets;holdings=b.holdings;watches=b.watches;manual=b.manual;save();saveHoldings();setBrokers(importedBrokers);setCards(b.cards??[]);location.reload()}
