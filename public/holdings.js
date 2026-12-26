@@ -74,7 +74,7 @@ $('analyze').onclick=()=>{
   if(h.brokerage)groups.set('美股複委託',(groups.get('美股複委託')||0)+h.brokerage);
   if(typeof cardsTotal==='function')reserved+=cardsTotal();
   const lines=[...groups].map(([k,v])=>'- '+k+'：NT$ '+money(v)+'（'+(total?v/total*100:0).toFixed(1)+'%）');
-  $('analysisText').value=['請協助檢視我的資產配置，說明集中風險、現金與預留支出是否充足，提出需要我進一步確認的問題及可考慮的調整方向。請說明假設與風險。','資產總額（已換算部分）：NT$ '+money(total),'預留支出：NT$ '+money(reserved),'可運用資產：NT$ '+money(total-reserved),...lines,missing?'部分資產缺少價格或匯率，未計入。':'', '此摘要不含銀行帳號。'].filter(Boolean).join('\n');
+  $('analysisText').value=['請協助檢視我的資產配置，說明集中風險、現金與預留支出是否充足，提出需要我進一步確認的問題及可考慮的調整方向。請說明假設與風險。','資產總額（已換算部分）：NT$ '+money(total),'預留支出：NT$ '+money(reserved),'可運用資產：NT$ '+money(total-reserved),...lines,...(typeof cardAnalysis==='function'?cardAnalysis():[]),missing?'部分資產缺少價格或匯率，未計入。':'', '此摘要不含銀行帳號。'].filter(Boolean).join('\n');
   $('copyStatus').textContent='';$('analysisDialog').showModal();
 };
 $('analysisClose').onclick=()=>$('analysisDialog').close();

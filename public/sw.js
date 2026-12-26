@@ -1,4 +1,4 @@
-const CACHE='finspace-shell-v7';
+const CACHE='finspace-shell-v8';
 const shell=['./','./index.html','./style.css','./validation.js','./app.js','./brokers.js','./holdings.js','./cards.js','./install.js','./push.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(shell)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('finspace-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

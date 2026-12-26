@@ -17,6 +17,7 @@
 <p class="muted">輸入本期應繳金額與繳款日。未繳帳單會自動預留，請勿再於銀行預先支出重複登記。</p><div id="cardList"></div></section>
 <dialog id="cardDialog"><form id="cardForm"><h2 id="cardTitle">新增信用卡帳單</h2>
 <label>卡片名稱<input name="name" required maxlength="60" placeholder="例如 玉山卡"></label>
+<label>用途（分析分類）<input name="purpose" maxlength="60" placeholder="例如 餐飲、交通、購物"></label>
 <label>本期應繳金額（TWD）<input name="amount" type="number" min="0.01" max="1000000000000000" step="any" required></label>
 <label>繳款期限<input name="due" type="date" required></label>
 <div class="actions"><button type="button" class="subtle" id="cardCancel">取消</button><button>儲存帳單</button></div></form></dialog>
