@@ -1,0 +1,51 @@
+name: Finspace FX Push
+on:
+  schedule:
+    - cron: '7,37 * * * 1-5'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test notification
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: finspace-fx-push
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --omit=dev
+      - id: day
+        run: echo "date=$(TZ=Asia/Taipei date +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: state
+        with:
+          path: .push-state
+          key: finspace-alert-${{ steps.day.outputs.date }}
+      - id: check
+        if: steps.state.outputs.cache-hit != 'true' || (github.event_name == 'workflow_dispatch' && inputs.test)
+        env:
+          FINSPACE_PUSH_CONFIG: ${{ secrets.FINSPACE_PUSH_CONFIG }}
+          FINSPACE_VAPID_PRIVATE_KEY: ${{ secrets.FINSPACE_VAPID_PRIVATE_KEY }}
+          TEST_PUSH: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+        run: |
+          if [ "$TEST_PUSH" = "true" ]; then
+            node scripts/push-check.cjs --test
+          else
+            node scripts/push-check.cjs
+          fi
+      - if: steps.check.outputs.sent == 'true'
+        run: mkdir -p .push-state && touch .push-state/sent
+      - uses: actions/cache/save@v4
+        if: steps.check.outputs.sent == 'true'
+        with:
+          path: .push-state
+          key: finspace-alert-${{ steps.day.outputs.date }}
