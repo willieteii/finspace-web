@@ -4,18 +4,18 @@ const holdingSymbol=h=>symbol(h);
 function holdingValue(h){
   const q=holdingQuotes.get(holdingSymbol(h));
   const price=q?.price??h.manual;
-  const currency=h.market==='US'?'USD':'TWD';
+  const currency=['US','US_RE'].includes(h.market)?'USD':'TWD';
   return {price,currency,value:price?converted({currency},price*h.qty):null,live:!!q};
 }
 function holdingsTotal(){
-  let total=0,unknown=false;
-  for(const h of holdings){const v=holdingValue(h).value;if(v===null)unknown=true;else total+=v}
-  return {total,unknown};
+  let total=0,brokerage=0,unknown=false;
+  for(const h of holdings){const v=holdingValue(h).value;if(v===null)unknown=true;else {total+=v;if(h.market==='US_RE')brokerage+=v}}
+  return {total,brokerage,unknown};
 }
 function renderHoldings(){
   $('holdingList').innerHTML=holdings.length?holdings.map((h,i)=>{
     const v=holdingValue(h),q=holdingQuotes.get(holdingSymbol(h));
-    return '<div class="row"><div><strong>'+esc(h.ticker)+' · '+esc(h.market)+'</strong><span class="muted">'+esc(h.qty)+' 股 · '+(v.price?esc(v.currency)+' '+v.price.toLocaleString('en-US',{maximumFractionDigits:4}):'尚無價格')+(v.live?'':' · 手動／未取得行情')+'</span></div><div class="right"><strong>'+(v.value===null?'未換算':'NT$ '+money(v.value))+'</strong><span class="muted">'+(q?new Date(q.time*1000).toLocaleString('zh-TW'):'')+'</span><div><button class="link" data-he="'+i+'">編輯</button><button class="link" data-hd="'+i+'">刪除</button></div></div></div>';
+    return '<div class="row"><div><strong>'+esc(h.ticker)+' · '+esc(h.market==='US_RE'?'美股複委託':h.market==='US'?'美股':h.market==='TW'?'台股上市':'台股上櫃')+'</strong><span class="muted">'+esc(h.qty)+' 股 · '+(v.price?esc(v.currency)+' '+v.price.toLocaleString('en-US',{maximumFractionDigits:4}):'尚無價格')+(v.live?'':' · 手動／未取得行情')+'</span></div><div class="right"><strong>'+(v.value===null?'未換算':'NT$ '+money(v.value))+'</strong><span class="muted">'+(q?new Date(q.time*1000).toLocaleString('zh-TW'):'')+'</span><div><button class="link" data-he="'+i+'">編輯</button><button class="link" data-hd="'+i+'">刪除</button></div></div></div>';
   }).join(''):'<div class="empty">尚無持倉。加入股票代碼與股數以計算市值。</div>';
 }
 async function refreshHoldings(){
@@ -42,7 +42,9 @@ $('holdingList').onclick=e=>{
 $('analyze').onclick=()=>{
   const groups=new Map();let total=0,reserved=0,missing=false;
   for(const a of assets){const v=converted(a,a.amount),r=converted(a,a.reserved);if(v===null){missing=true;continue}total+=v;reserved+=r;groups.set(a.purpose,(groups.get(a.purpose)||0)+v)}
-  const h=holdingsTotal();total+=h.total;missing=missing||h.unknown;if(h.total)groups.set('證券持倉',(groups.get('證券持倉')||0)+h.total);
+  const h=holdingsTotal();total+=h.total;missing=missing||h.unknown;
+  if(h.total-h.brokerage)groups.set('證券持倉',(groups.get('證券持倉')||0)+h.total-h.brokerage);
+  if(h.brokerage)groups.set('美股複委託',(groups.get('美股複委託')||0)+h.brokerage);
   if(typeof cardsTotal==='function')reserved+=cardsTotal();
   const lines=[...groups].map(([k,v])=>'- '+k+'：NT$ '+money(v)+'（'+(total?v/total*100:0).toFixed(1)+'%）');
   $('analysisText').value=['請協助檢視我的資產配置，說明集中風險、現金與預留支出是否充足，提出需要我進一步確認的問題及可考慮的調整方向。請說明假設與風險。','資產總額（已換算部分）：NT$ '+money(total),'預留支出：NT$ '+money(reserved),'可運用資產：NT$ '+money(total-reserved),...lines,missing?'部分資產缺少價格或匯率，未計入。':'', '此摘要不含銀行帳號。'].filter(Boolean).join('\n');
@@ -61,7 +63,7 @@ $('importFile').onchange=async e=>{
     if(file.size>2*1024*1024)throw Error('File too large');
     const b=JSON.parse(await file.text());
     const num=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
-    const validMarket=h=>['TW','TWO','US'].includes(h.market)&&typeof h.ticker==='string'&&(h.market==='US'?/^[A-Z][A-Z0-9.-]{0,11}$/:/^[0-9]{4,6}$/).test(h.ticker);
+    const validMarket=h=>safeTicker(h.market,h.ticker);
     if(b.version!==1||!Array.isArray(b.assets)||b.assets.length>1000||!b.assets.every(a=>a&&safeText(a.bank)&&safeText(a.purpose)&&['TWD','USD'].includes(a.currency)&&safeNumber(a.amount)&&safeNumber(a.reserved)&&safeDate(a.due)&&a.reserved<=a.amount)||!Array.isArray(b.holdings)||b.holdings.length>1000||!b.holdings.every(h=>h&&validMarket(h)&&safeNumber(h.qty,1e12)&&h.qty>0&&(h.manual==null||safeNumber(h.manual,1e9)&&h.manual>0))||!Array.isArray(b.watches)||b.watches.length>1000||!b.watches.every(w=>w&&validMarket(w))||!(b.manual==null||safeNumber(b.manual,1e6)&&b.manual>0))throw Error();
     if(!validCards(b.cards??[]))throw Error();
     if(confirm('匯入會取代此瀏覽器的資料，確定繼續？')){assets=b.assets;holdings=b.holdings;watches=b.watches;manual=b.manual;save();saveHoldings();setCards(b.cards??[]);location.reload()}

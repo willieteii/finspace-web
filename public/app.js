@@ -11,7 +11,7 @@ const colors=['#a8d8b6','#e4bd79','#84b9c5','#c0a9da','#e79b88','#77ad91'];
 function renderAssets(){
  let total=0,reserved=0,unknown=false, groups=new Map();
  for(const a of assets){let v=converted(a,a.amount),r=converted(a,a.reserved);if(v===null){unknown=true;continue}total+=v;reserved+=r;groups.set(a.purpose,(groups.get(a.purpose)||0)+v)}
- if(typeof holdingsTotal==='function'){const h=holdingsTotal();total+=h.total;unknown=unknown||h.unknown;if(h.total)groups.set('證券持倉',(groups.get('證券持倉')||0)+h.total)}
+ if(typeof holdingsTotal==='function'){const h=holdingsTotal();total+=h.total;unknown=unknown||h.unknown;if(h.total-h.brokerage)groups.set('證券持倉',(groups.get('證券持倉')||0)+h.total-h.brokerage);if(h.brokerage)groups.set('美股複委託',(groups.get('美股複委託')||0)+h.brokerage)}
  if(typeof cardsTotal==='function')reserved+=cardsTotal();
  $('net').textContent=unknown?'NT$ '+money(total)+' + 未換算': 'NT$ '+money(total);
  $('summary').textContent='已預留 NT$ '+money(reserved)+'　·　可運用 NT$ '+money(total-reserved)+(unknown?'（不含未換算項目）':'');
@@ -39,7 +39,7 @@ async function quote(symbol){
   }
   let r=await fetch('./api/quote?symbol='+encodeURIComponent(symbol));let j=await r.json();if(!r.ok)throw Error(j.error);return j
 }
-const symbol=w=>w.ticker+(w.market==='US'?'':'.'+w.market);
+const symbol=w=>w.ticker+(['US','US_RE'].includes(w.market)?'':'.'+w.market);
 function renderWatch(){
  $('watchList').innerHTML=watches.map((w,i)=>{let q=quotes.get(symbol(w)),change=q?.previous?(q.price/q.previous-1)*100:null;return '<div class="row"><div><strong>'+esc(w.ticker)+'</strong><span class="muted">'+(w.market==='US'?'美股':w.market==='TW'?'台股上市':'台股上櫃')+'</span></div><div class="right"><strong>'+(q?esc(q.currency)+' '+q.price.toLocaleString('en-US',{maximumFractionDigits:2}):'—')+'</strong><span class="muted">'+(q?(change===null?'':(change>=0?'+':'')+change.toFixed(2)+'% · ')+new Date(q.time*1000).toLocaleString('zh-TW'):'尚無報價')+'</span><div><button class="link" data-remove="'+i+'">移除</button></div></div></div>'}).join('')||'<div class="empty">加入想追蹤的股票。</div>';
 }
