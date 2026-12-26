@@ -15,7 +15,7 @@ function holdingsTotal(){
 function renderHoldings(){
   const row=(h,i)=>{
     const v=holdingValue(h),q=holdingQuotes.get(holdingSymbol(h));
-    return '<div class="row"><div><strong>'+esc(h.ticker)+' · '+esc(h.market==='US_RE'?'美股複委託':h.market==='US'?'美股':h.market==='TW'?'台股上市':'台股上櫃')+'</strong><span class="muted">'+esc(h.qty)+' 股 · '+(v.price?esc(v.currency)+' '+v.price.toLocaleString('en-US',{maximumFractionDigits:4}):'尚無價格')+(v.live?'':' · 手動／未取得行情')+'</span></div><div class="right"><strong>'+(v.value===null?'未換算':'NT$ '+money(v.value))+'</strong><span class="muted">'+(q?new Date(q.time*1000).toLocaleString('zh-TW'):'')+'</span><div><button class="link" data-he="'+i+'">編輯</button><button class="link" data-hd="'+i+'">刪除</button></div></div></div>';
+    return '<div class="row"><div><strong>'+esc(h.ticker)+' · '+esc(h.market==='US_RE'?'美股複委託':h.market==='US'?'美股':h.market==='TW'?'台股上市':'台股上櫃')+'</strong><span class="muted">'+esc(h.qty)+' 股 · '+(v.price?esc(v.currency)+' '+v.price.toLocaleString('en-US',{maximumFractionDigits:4}):'尚無價格')+(v.live?'':' · 手動／未取得行情')+'</span></div><div class="right"><strong>'+(v.value===null?'未換算':'NT$ '+money(v.value))+'</strong><span class="muted">'+(q?esc(quoteTime(q)):'')+'</span><div><button class="link" data-he="'+i+'">編輯</button><button class="link" data-hd="'+i+'">刪除</button></div></div></div>';
   };
   $('holdingList').innerHTML=['TW','US','US_RE'].map(type=>{
     const group=holdings.map((h,i)=>({h,i})).filter(x=>brokerType(x.h.market)===type);
@@ -33,11 +33,25 @@ function renderHoldings(){
 async function refreshHoldings(){
   $('holdingRefresh').disabled=true;
   await Promise.all([...new Set(holdings.map(holdingSymbol))].map(async s=>{
-    try{holdingQuotes.set(s,await quote(s))}catch{holdingQuotes.delete(s)}
+    try{holdingQuotes.set(s,await quote(s,watches.some(w=>symbol(w)===s)))}catch{holdingQuotes.delete(s)}
   }));
   $('holdingRefresh').disabled=false;renderHoldings();renderAssets();
 }
 $('holdingRefresh').onclick=refreshHoldings;
+$('syncWatch').onclick=async()=>{
+  let added=0;
+  for(const h of holdings){
+    const market=h.market==='US_RE'?'US':h.market;
+    if(!watches.some(w=>w.market===market&&w.ticker===h.ticker)){watches.push({market,ticker:h.ticker});added++}
+  }
+  save();renderWatch();$('syncStatus').textContent='已加入 '+added+' 檔新代碼，正在更新行情與持倉市值。';
+  $('syncWatch').disabled=true;
+  try{
+    await refreshWatch();
+    const missing=[...new Set(holdings.map(holdingSymbol))].filter(s=>!holdingQuotes.has(s));
+    $('syncStatus').textContent='已加入 '+added+' 檔新代碼。'+(missing.length?'尚無行情：'+missing.join('、')+'。請稍後重試。':'持倉市值已重新計算。');
+  }finally{$('syncWatch').disabled=false}
+};
 const hf=$('holdingForm');
 hf.onsubmit=e=>{
   e.preventDefault();const f=new FormData(hf);
